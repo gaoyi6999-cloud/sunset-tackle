@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sunset Tackle — a tiny fishing day</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Georgia,serif;background:#102a43;color:#fff8e7}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;background:#0b1d30}
+h1{margin:0;font-size:28px;letter-spacing:.5px} .stats{font-family:system-ui,sans-serif;font-size:15px}
+main{display:grid;grid-template-columns:1fr 320px;gap:16px;padding:16px;max-width:1280px;margin:auto}
+canvas{width:100%;height:auto;border-radius:18px;box-shadow:0 12px 40px #0008;background:#87ceeb}
+.panel{background:#173a5e;border:1px solid #ffffff2a;border-radius:18px;padding:18px;font-family:system-ui,sans-serif}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:#ffb703;color:#3a2400;font-size:18px;font-weight:800;cursor:pointer}
+button:hover{background:#ffc933} .hint{line-height:1.5;color:#dbeafe} li{margin:7px 0}
+.meter{height:16px;background:#0b1d30;border-radius:99px;overflow:hidden}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#38bdf8,#facc15,#ef4444)}
+#msg{min-height:48px;font-size:18px;line-height:1.35} .worth{font-size:26px;font-weight:900;color:#fde68a}
+@media(max-width:850px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>🎣 Sunset Tackle</h1><div class="stats">Day value <b id="worth">$0</b> · Caught <b id="count">0</b> · Best <b id="best">—</b></div></header>
+<main><section><canvas id="c" width="900" height="620"></canvas></section>
+<aside class="panel"><p id="msg">Hold CAST to charge, release to throw. Wait for the splash, then reel in the green zone.</p>
+<div class="meter"><i id="power"></i></div><p></p><button id="btn">HOLD TO CAST</button>
+<p class="hint">Keys: hold <b>Space</b> to cast / reel. Mouse works too. Deeper casts meet rarer fish; keep tension in the green or the line snaps.</p>
+<h3>Today's catch log & shop</h3><div class="worth" id="shop">Shop will pay $0</div><ul id="log"><li>No fish yet — the lake is patient.</li></ul></aside></main>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d'),btn=document.getElementById('btn'),msg=document.getElementById('msg');
+let state='ready',power=0,dir=1,hook={x:190,y:250},fish=null,tension=0,catches=[],t=0,wait=0,biteAt=0;
+const species=[['Bluegill',8,'#60a5fa',.55],['Rainbow Trout',18,'#f472b6',.35],['Golden Carp',45,'#facc15',.18],['Moon Koi',90,'#e0e7ff',.08],['Old Captain Catfish',140,'#94a3b8',.04]];
+function pick(depth){let r=Math.random()*(1-depth*.35);for(const s of species){if(r<s[3])return s;r-=s[3]}return species[0]}
+function draw(){t+=.016;const sky=x.createLinearGradient(0,0,0,360);sky.addColorStop(0,'#fde68a');sky.addColorStop(.6,'#fda4af');sky.addColorStop(1,'#7dd3fc');x.fillStyle=sky;x.fillRect(0,0,900,360);
+x.fillStyle='#fff7cc';x.beginPath();x.arc(760,105,48,0,7);x.fill();
+x.fillStyle='#166534';x.beginPath();x.moveTo(0,360);x.quadraticCurveTo(220,285,430,360);x.quadraticCurveTo(650,300,900,360);x.lineTo(900,390);x.lineTo(0,390);x.fill();
+const w=x.createLinearGradient(0,350,0,620);w.addColorStop(0,'#38bdf8');w.addColorStop(1,'#075985');x.fillStyle=w;x.fillRect(0,350,900,270);
+x.strokeStyle='#ffffff88';for(let i=0;i<28;i++){x.beginPath();let y=375+i*9;x.moveTo((i*73+t*35)%900,y);x.lineTo((i*73+t*35)%900+55,y);x.stroke()}
+// dock + angler
+x.fillStyle='#7c4a21';x.fillRect(35,345,230,18);for(let i=0;i<5;i++)x.fillRect(55+i*48,360,12,75);
+x.fillStyle='#fbbf24';x.beginPath();x.arc(170,285,20,0,7);x.fill();x.fillStyle='#dc2626';x.fillRect(150,303,42,58);x.strokeStyle='#7c2d12';x.lineWidth=7;x.beginPath();x.moveTo(185,320);x.lineTo(285,245);x.stroke();
+// line & hook
+if(state!=='ready'){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(285,245);x.quadraticCurveTo((285+hook.x)/2,300,hook.x,hook.y);x.stroke();x.fillStyle='#e5e7eb';x.beginPath();x.arc(hook.x,hook.y,6,0,7);x.fill()}
+if(fish){let fx=hook.x+Math.sin(t*7)*8,fy=hook.y+18;x.fillStyle=fish[2];x.beginPath();x.ellipse(fx,fy,42,20,0,0,7);x.fill();x.beginPath();x.moveTo(fx-38,fy);x.lineTo(fx-68,fy-22);x.lineTo(fx-68,fy+22);x.fill();x.fillStyle='#111';x.beginPath();x.arc(fx+24,fy-5,4,0,7);x.fill()}
+// ambient fish shadows
+x.fillStyle='#082f4966';for(let i=0;i<6;i++){let fx=(i*160+t*(18+i*3))%980-40,fy=455+(i%3)*48;x.beginPath();x.ellipse(fx,fy,34,12,0,0,7);x.fill()}
+if(state==='reel'){x.fillStyle='#000a';x.fillRect(300,545,420,42);x.fillStyle='#22c55e';x.fillRect(455,545,130,42);x.fillStyle='#fff';x.fillRect(300+tension*4.2,540,5,52);x.font='bold 18px system-ui';x.fillText('TENSION — keep in green',305,535)}
+requestAnimationFrame(draw)}
+function cast(){state='waiting';hook.x=330+power*5.2;hook.y=385+power*.9;biteAt=performance.now()+900+Math.random()*2200;msg.textContent='Bobber down… wait for the bite.';btn.textContent='WAITING…'}
+function bite(){fish=pick(power/100);state='reel';tension=45;msg.textContent='BITE! Hold to reel, release to ease off. Keep tension in the green!';btn.textContent='HOLD TO REEL'}
+function land(){const kg=(0.4+Math.random()*2.8).toFixed(1),val=Math.round(fish[1]*(0.7+kg/3));catches.push([fish[0],kg,val]);
+document.getElementById('count').textContent=catches.length;const total=catches.reduce((a,c)=>a+c[2],0);
+document.getElementById('worth').textContent='$'+total;document.getElementById('shop').textContent='Shop will pay $'+total;
+document.getElementById('best').textContent=catches.slice().sort((a,b)=>b[2]-a[2])[0][0];
+document.getElementById('log').innerHTML=catches.slice().reverse().map(c=>`<li>${c[0]} — ${c[1]} kg — <b>$${c[2]}</b></li>`).join('');
+msg.textContent=`Landed a ${fish[0]} (${kg} kg), worth $${val}! Cast again.`;fish=null;state='ready';power=0;btn.textContent='HOLD TO CAST'}
+function snap(){msg.textContent='The line snapped! Ease off when tension runs red.';fish=null;state='ready';power=0;btn.textContent='HOLD TO CAST'}
+let holding=false;
+function press(e){e.preventDefault();holding=true;if(state==='ready'){state='charging'}}
+function release(){holding=false;if(state==='charging')cast()}
+btn.addEventListener('pointerdown',press);addEventListener('pointerup',release);
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat)press(e)});addEventListener('keyup',e=>{if(e.code==='Space')release()});
+setInterval(()=>{if(state==='charging'){power+=dir*2.4;if(power>=100||power<=0)dir*=-1;power=Math.max(0,Math.min(100,power));document.getElementById('power').style.width=power+'%'}
+if(state==='waiting'&&performance.now()>biteAt)bite();
+if(state==='reel'){tension+=(holding?2.1:-1.5)+Math.sin(t*5)*.7;hook.x-=holding?1.6:-.4;if(tension>100)snap();else if(hook.x<300)land();else if(tension<0)tension=0}},30);
+draw();
+</script></body></html>
